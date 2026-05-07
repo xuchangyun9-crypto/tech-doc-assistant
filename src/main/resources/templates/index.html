@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Tech Doc Assistant - 配置</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+        .nav { background: #1a1a2e; padding: 0 24px; display: flex; align-items: center; height: 56px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+        .nav h1 { color: #fff; font-size: 18px; font-weight: 600; }
+        .nav-links { margin-left: auto; display: flex; gap: 8px; }
+        .nav-links a { color: #a0a0b8; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-size: 14px; transition: all .2s; }
+        .nav-links a:hover, .nav-links a.active { color: #fff; background: rgba(255,255,255,.1); }
+        .nav-links a.active { background: #4361ee; }
+        .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+        .card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .card h2 { font-size: 16px; margin-bottom: 16px; color: #1a1a2e; display: flex; align-items: center; gap: 8px; }
+        label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+        input[type="text"], input[type="number"], input[type="password"], select, textarea { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; transition: border .2s; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #4361ee; box-shadow: 0 0 0 3px rgba(67,97,238,.1); }
+        textarea { resize: vertical; min-height: 60px; font-family: monospace; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .form-row.single { grid-template-columns: 1fr; }
+        .site-item, .model-item { border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px; margin-bottom: 12px; position: relative; }
+        .site-item .remove-btn, .model-item .remove-btn { position: absolute; top: 8px; right: 8px; background: #ff4757; color: #fff; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 14px; line-height: 24px; text-align: center; }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3a56d4; }
+        .btn-success { background: #2ed573; color: #fff; }
+        .btn-success:hover { background: #26bf65; }
+        .btn-warning { background: #ffa502; color: #fff; }
+        .btn-warning:hover { background: #e69500; }
+        .btn-outline { background: transparent; color: #4361ee; border: 1px solid #4361ee; }
+        .btn-outline:hover { background: #4361ee; color: #fff; }
+        .btn-group { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+        .toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .toggle input[type="checkbox"] { width: 18px; height: 18px; accent-color: #4361ee; }
+        .status-bar { background: #f8f9fa; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 13px; max-height: 200px; overflow-y: auto; }
+        .status-bar .log-entry { padding: 2px 0; border-bottom: 1px solid #eee; }
+        .status-bar .log-entry:last-child { border-bottom: none; }
+        .task-status { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .task-status.running { background: #fff3cd; color: #856404; }
+        .task-status.completed { background: #d4edda; color: #155724; }
+        .task-status.failed { background: #f8d7da; color: #721c24; }
+        .task-status.pending { background: #e2e3e5; color: #383d41; }
+        .section-toggle { cursor: pointer; user-select: none; }
+        .section-toggle:hover { opacity: .8; }
+        .section-content { overflow: hidden; transition: max-height .3s; }
+        .section-content.collapsed { max-height: 0 !important; padding: 0; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 8px; }
+        .badge.new { background: #ff6b6b; color: #fff; }
+        .badge.beta { background: #ffa502; color: #fff; }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <h1>📚 Tech Doc Assistant</h1>
+        <div class="nav-links">
+            <a href="/" class="active">配置</a>
+            <a href="/docs">文档管理</a>
+            <a href="/chat">智能问答</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+            <h2><span>🌐</span> 网站爬取配置</h2>
+            <div id="sites-container"></div>
+            <button class="btn btn-outline" onclick="addSite()" style="margin-top:8px;">+ 添加网站</button>
+        </div>
+
+        <div class="card">
+            <h2 class="section-toggle" onclick="toggleSection('llm-section')">🤖 大模型(LLM)配置 <span class="badge new">NEW</span></h2>
+            <div id="llm-section" class="section-content">
+                <div class="toggle">
+                    <input type="checkbox" id="llmEnabled" onchange="toggleLlm()"/>
+                    <label for="llmEnabled" style="margin:0;">启用大模型（开启后问答将由 AI 汇总分析）</label>
+                </div>
+                <div id="llm-fields" style="display:none;">
+                    <div class="form-row">
+                        <div>
+                            <label>当前使用模型</label>
+                            <select id="activeModelName"></select>
+                        </div>
+                        <div style="display:flex;align-items:flex-end;gap:8px;">
+                            <button type="button" class="btn btn-outline" onclick="addModel()">+ 添加模型</button>
+                        </div>
+                    </div>
+                    <div id="models-container"></div>
+                    <div class="form-row single">
+                        <label>系统提示词</label>
+                        <textarea id="llmSystemPrompt" rows="3">你是一个技术文档助手。根据检索到的文档和代码信息，准确、详细地回答用户的技术问题。如果检索结果不足以回答问题，请如实说明。回答请使用中文。</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2><span>📁</span> 本地项目路径</h2>
+            <div class="form-row single">
+                <label>项目根目录</label>
+                <input type="text" id="rootPath" placeholder="例如: D:/projects/my-app"/>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2><span>💾</span> 知识库路径</h2>
+            <div class="form-row">
+                <div>
+                    <label>索引存储路径</label>
+                    <input type="text" id="indexPath" value="./data/index"/>
+                </div>
+                <div>
+                    <label>文档存储路径</label>
+                    <input type="text" id="documentRoot" value="./data/docs"/>
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-primary" onclick="saveConfig()">💾 保存配置</button>
+            <button class="btn btn-success" onclick="startCrawl()">🚀 开始爬取</button>
+            <button class="btn btn-warning" onclick="startAnalysis()">🔍 开始分析</button>
+        </div>
+
+        <div class="card" style="margin-top:20px;">
+            <h2><span>📋</span> 任务状态</h2>
+            <div id="crawl-status" class="status-bar" style="display:none;"></div>
+            <div id="analysis-status" class="status-bar" style="display:none; margin-top:12px;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentCrawlTaskId = null;
+        let currentAnalysisTaskId = null;
+        let crawlPollTimer = null;
+        let analysisPollTimer = null;
+
+        function toggleSection(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('collapsed');
+        }
+
+        function addSite(name='', entryUrl='', domains='', maxDepth=2, recrawl=false, login={}) {
+            const container = document.getElementById('sites-container');
+            const div = document.createElement('div');
+            div.className = 'site-item';
+            div.innerHTML = `
+                <button class="remove-btn" onclick="this.parentElement.remove()">×</button>
+                <div class="form-row">
+                    <div><label>网站名称</label><input type="text" class="site-name" value="${escapeHtml(name)}"/></div>
+                    <div><label>入口URL</label><input type="text" class="site-url" value="${escapeHtml(entryUrl)}"/></div>
+                </div>
+                <div class="form-row">
+                    <div><label>允许域名(逗号分隔)</label><input type="text" class="site-domains" value="${escapeHtml(domains)}"/></div>
+                    <div><label>最大深度</label><input type="number" class="site-depth" value="${maxDepth}" min="1" max="5"/></div>
+                </div>
+                <div class="toggle">
+                    <input type="checkbox" class="site-recrawl" ${recrawl ? 'checked' : ''}/>
+                    <label style="margin:0;">重新拉取（开启后会先清空该网站已保存文档）</label>
+                </div>
+                <div class="toggle">
+                    <input type="checkbox" class="site-login-enabled" ${login.enabled ? 'checked' : ''} onchange="toggleSiteLogin(this)"/>
+                    <label style="margin:0;">启用表单登录</label>
+                </div>
+                <div class="site-login-fields" style="display:${login.enabled ? 'block' : 'none'};">
+                    <div class="form-row">
+                        <div><label>登录页面URL</label><input type="text" class="site-login-url" value="${escapeHtml(login.loginUrl || '')}" placeholder="默认可填写入口URL或登录页URL"/></div>
+                        <div><label>表单提交URL（留空则自动检测）</label><input type="text" class="site-action-url" value="${escapeHtml(login.actionUrl || '')}"/></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>用户名字段名</label><input type="text" class="site-username-field" value="${escapeHtml(login.usernameField || 'username')}"/></div>
+                        <div><label>密码字段名</label><input type="text" class="site-password-field" value="${escapeHtml(login.passwordField || 'password')}"/></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>用户名</label><input type="text" class="site-login-username" value="${escapeHtml(login.username || '')}"/></div>
+                        <div><label>密码</label><input type="password" class="site-login-password" placeholder="留空则保留原密码"/></div>
+                    </div>
+                    <div class="toggle">
+                        <input type="checkbox" class="site-extract-csrf" ${login.extractCsrf === false ? '' : 'checked'}/>
+                        <label style="margin:0;">自动提取 CSRF Token</label>
+                    </div>
+                    <div class="form-row single">
+                        <label>CSRF 字段名</label>
+                        <input type="text" class="site-csrf-field-name" value="${escapeHtml(login.csrfFieldName || '_csrf')}"/>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function toggleSiteLogin(checkbox) {
+            const fields = checkbox.closest('.site-item').querySelector('.site-login-fields');
+            fields.style.display = checkbox.checked ? 'block' : 'none';
+        }
+
+        function toggleLlm() {
+            document.getElementById('llm-fields').style.display =
+                document.getElementById('llmEnabled').checked ? 'block' : 'none';
+        }
+
+        function addModel(name='default', baseUrl='https://api.openai.com/v1', model='gpt-3.5-turbo', maxTokens=4096, temperature=0.7) {
+            const container = document.getElementById('models-container');
+            const div = document.createElement('div');
+            div.className = 'model-item';
+            div.innerHTML = `
+                <button class="remove-btn" onclick="this.parentElement.remove(); refreshModelOptions();">×</button>
+                <div class="form-row">
+                    <div><label>配置名称</label><input type="text" class="model-name" value="${escapeHtml(name)}" oninput="refreshModelOptions()" placeholder="例如 deepseek / qwen / gpt"/></div>
+                    <div><label>模型名称</label><input type="text" class="model-model" value="${escapeHtml(model)}" placeholder="deepseek-chat / qwen-plus / gpt-4o-mini"/></div>
+                </div>
+                <div class="form-row">
+                    <div><label>API Base URL</label><input type="text" class="model-base-url" value="${escapeHtml(baseUrl)}" placeholder="支持 OpenAI 兼容 API"/></div>
+                    <div><label>API Key</label><input type="password" class="model-api-key" placeholder="留空则保留原 Key"/></div>
+                </div>
+                <div class="form-row">
+                    <div><label>最大 Token 数</label><input type="number" class="model-max-tokens" value="${maxTokens}" min="256"/></div>
+                    <div><label>Temperature</label><input type="number" class="model-temperature" value="${temperature}" step="0.1" min="0" max="2"/></div>
+                </div>
+            `;
+            container.appendChild(div);
+            refreshModelOptions();
+        }
+
+        function escapeHtml(value) {
+            return String(value || '').replace(/[&<>"]/g, function(ch) {
+                return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch];
+            });
+        }
+
+        function refreshModelOptions(selected) {
+            const select = document.getElementById('activeModelName');
+            const previous = selected || select.value;
+            select.innerHTML = '';
+            document.querySelectorAll('.model-item').forEach((item, index) => {
+                const nameInput = item.querySelector('.model-name');
+                const name = (nameInput.value || ('model-' + (index + 1))).trim();
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                select.appendChild(option);
+            });
+            if (previous) select.value = previous;
+            if (!select.value && select.options.length > 0) select.selectedIndex = 0;
+        }
+
+        function collectModels() {
+            const models = [];
+            document.querySelectorAll('.model-item').forEach((item, index) => {
+                const name = (item.querySelector('.model-name').value || ('model-' + (index + 1))).trim();
+                models.push({
+                    name,
+                    baseUrl: item.querySelector('.model-base-url').value,
+                    apiKey: item.querySelector('.model-api-key').value,
+                    model: item.querySelector('.model-model').value,
+                    maxTokens: parseInt(item.querySelector('.model-max-tokens').value) || 4096,
+                    temperature: parseFloat(item.querySelector('.model-temperature').value) || 0.7
+                });
+            });
+            return models;
+        }
+
+        function collectConfig() {
+            const sites = [];
+            document.querySelectorAll('.site-item').forEach(item => {
+                const name = item.querySelector('.site-name').value;
+                const entryUrl = item.querySelector('.site-url').value;
+                const domainsStr = item.querySelector('.site-domains').value;
+                const maxDepth = parseInt(item.querySelector('.site-depth').value) || 2;
+                const allowedDomains = domainsStr ? domainsStr.split(',').map(s => s.trim()).filter(s => s) : [];
+                const loginEnabled = item.querySelector('.site-login-enabled').checked;
+                sites.push({
+                    name,
+                    entryUrl,
+                    allowedDomains,
+                    maxDepth,
+                    recrawl: item.querySelector('.site-recrawl').checked,
+                    login: {
+                        enabled: loginEnabled,
+                        loginUrl: item.querySelector('.site-login-url').value,
+                        actionUrl: item.querySelector('.site-action-url').value,
+                        usernameField: item.querySelector('.site-username-field').value,
+                        passwordField: item.querySelector('.site-password-field').value,
+                        username: item.querySelector('.site-login-username').value,
+                        password: item.querySelector('.site-login-password').value,
+                        extractCsrf: item.querySelector('.site-extract-csrf').checked,
+                        csrfFieldName: item.querySelector('.site-csrf-field-name').value
+                    }
+                });
+            });
+
+            return {
+                crawler: {
+                    sites
+                },
+                localProject: { rootPath: document.getElementById('rootPath').value },
+                knowledgeBase: {
+                    indexPath: document.getElementById('indexPath').value,
+                    documentRoot: document.getElementById('documentRoot').value
+                },
+                llm: {
+                    enabled: document.getElementById('llmEnabled').checked,
+                    activeModelName: document.getElementById('activeModelName').value,
+                    models: collectModels(),
+                    systemPrompt: document.getElementById('llmSystemPrompt').value
+                }
+            };
+        }
+
+        async function saveConfig() {
+            try {
+                const resp = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(collectConfig())
+                });
+                const data = await resp.json();
+                alert(data.status === 'ok' ? '✅ 配置已保存' : '❌ 保存失败: ' + data.message);
+            } catch (e) {
+                alert('❌ 保存失败: ' + e.message);
+            }
+        }
+
+        async function startCrawl() {
+            try {
+                const resp = await fetch('/api/crawl/start', { method: 'POST' });
+                const data = await resp.json();
+                currentCrawlTaskId = data.taskId;
+                document.getElementById('crawl-status').style.display = 'block';
+                pollCrawlStatus();
+            } catch (e) {
+                alert('❌ 启动爬取失败: ' + e.message);
+            }
+        }
+
+        function pollCrawlStatus() {
+            if (crawlPollTimer) clearInterval(crawlPollTimer);
+            crawlPollTimer = setInterval(async () => {
+                if (!currentCrawlTaskId) return;
+                const resp = await fetch('/api/crawl/task/' + currentCrawlTaskId + '/status');
+                const data = await resp.json();
+                const el = document.getElementById('crawl-status');
+                const statusClass = data.status ? data.status.toLowerCase() : 'pending';
+                el.innerHTML = `<div>爬取状态: <span class="task-status ${statusClass}">${data.status}</span> | 已处理: ${data.totalProcessed || 0} 页</div>` +
+                    (data.logs || []).slice(-10).map(l => `<div class="log-entry">${l}</div>`).join('');
+                if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+                    clearInterval(crawlPollTimer);
+                }
+            }, 2000);
+        }
+
+        async function startAnalysis() {
+            try {
+                const resp = await fetch('/api/analysis/start', { method: 'POST' });
+                const data = await resp.json();
+                currentAnalysisTaskId = data.taskId;
+                document.getElementById('analysis-status').style.display = 'block';
+                pollAnalysisStatus();
+            } catch (e) {
+                alert('❌ 启动分析失败: ' + e.message);
+            }
+        }
+
+        function pollAnalysisStatus() {
+            if (analysisPollTimer) clearInterval(analysisPollTimer);
+            analysisPollTimer = setInterval(async () => {
+                if (!currentAnalysisTaskId) return;
+                const resp = await fetch('/api/analysis/task/' + currentAnalysisTaskId + '/status');
+                const data = await resp.json();
+                const el = document.getElementById('analysis-status');
+                const statusClass = data.status ? data.status.toLowerCase() : 'pending';
+                el.innerHTML = `<div>分析状态: <span class="task-status ${statusClass}">${data.status}</span></div>` +
+                    (data.logs || []).slice(-10).map(l => `<div class="log-entry">${l}</div>`).join('');
+                if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+                    clearInterval(analysisPollTimer);
+                }
+            }, 2000);
+        }
+
+        async function loadConfig() {
+            try {
+                const resp = await fetch('/api/config');
+                const data = await resp.json();
+
+                const sites = data.crawler?.sites || [];
+                if (sites.length === 0) {
+                    addSite();
+                } else {
+                    sites.forEach(s => addSite(s.name, s.entryUrl, (s.allowedDomains||[]).join(', '), s.maxDepth, s.recrawl, s.login || {}));
+                }
+
+                const llm = data.llm;
+                if (llm) {
+                    document.getElementById('llmEnabled').checked = llm.enabled;
+                    document.getElementById('models-container').innerHTML = '';
+                    const models = llm.models && llm.models.length ? llm.models : [{
+                        name: llm.activeModelName || 'default',
+                        baseUrl: llm.baseUrl || 'https://api.openai.com/v1',
+                        model: llm.model || 'gpt-3.5-turbo',
+                        maxTokens: llm.maxTokens || 4096,
+                        temperature: llm.temperature || 0.7
+                    }];
+                    models.forEach(m => addModel(m.name, m.baseUrl, m.model, m.maxTokens, m.temperature));
+                    refreshModelOptions(llm.activeModelName || (models[0] && models[0].name));
+                    document.getElementById('llmSystemPrompt').value = llm.systemPrompt || '';
+                    toggleLlm();
+                }
+
+                if (data.localProject) document.getElementById('rootPath').value = data.localProject.rootPath || '';
+                if (data.knowledgeBase) {
+                    document.getElementById('indexPath').value = data.knowledgeBase.indexPath || './data/index';
+                    document.getElementById('documentRoot').value = data.knowledgeBase.documentRoot || './data/docs';
+                }
+            } catch (e) {
+                addSite();
+            }
+        }
+
+        loadConfig();
+    </script>
+</body>
+</html>

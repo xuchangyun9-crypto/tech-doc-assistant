@@ -1,0 +1,46 @@
+server:
+  port: 8080
+
+spring:
+  thymeleaf:
+    cache: false
+    mode: HTML
+
+logging:
+  level:
+    com.tech.agent: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+agent:
+  crawler:
+    sites:
+      - name: "Spring Boot"
+        entryUrl: "https://docs.spring.io/spring-boot/docs/current/reference/html/"
+        allowedDomains:
+          - "docs.spring.io"
+        maxDepth: 2
+        recrawl: false
+        login:
+          enabled: false
+          loginUrl: ""
+          actionUrl: ""
+          usernameField: "username"
+          passwordField: "password"
+          username: ""
+          password: ""
+          extractCsrf: true
+          csrfFieldName: "_csrf"
+  localProject:
+    rootPath: ""
+  knowledgeBase:
+    indexPath: "./data/index"
+    documentRoot: "./data/docs"
+  llm:
+    enabled: false
+    baseUrl: "https://api.openai.com/v1"
+    apiKey: ""
+    model: "gpt-3.5-turbo"
+    maxTokens: 2048
+    temperature: 0.7
+    systemPrompt: "你是一个技术文档助手。根据检索到的文档和代码信息，准确、详细地回答用户的技术问题。如果检索结果不足以回答问题，请如实说明。回答请使用中文。"

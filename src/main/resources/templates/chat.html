@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Tech Doc Assistant - 智能问答</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github.min.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/languages/java.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/languages/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/languages/groovy.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; height: 100vh; display: flex; flex-direction: column; }
+        .nav { background: #1a1a2e; padding: 0 24px; display: flex; align-items: center; height: 56px; box-shadow: 0 2px 8px rgba(0,0,0,.15); flex-shrink: 0; }
+        .nav h1 { color: #fff; font-size: 18px; font-weight: 600; }
+        .nav-links { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+        .nav-links a { color: #a0a0b8; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-size: 14px; transition: all .2s; }
+        .nav-links a:hover, .nav-links a.active { color: #fff; background: rgba(255,255,255,.1); }
+        .nav-links a.active { background: #4361ee; }
+        .nav-links .clear-btn { color: #ff6b6b; cursor: pointer; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,107,107,.3); background: transparent; transition: all .2s; }
+        .nav-links .clear-btn:hover { background: rgba(255,107,107,.15); }
+        .model-switcher { margin-left: 12px; display: none; align-items: center; gap: 6px; color: #a0a0b8; font-size: 12px; }
+        .model-switcher select { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 5px 8px; max-width: 220px; }
+        .model-switcher option { color: #333; }
+        .chat-container { flex: 1; display: flex; flex-direction: column; max-width: 960px; width: 100%; margin: 0 auto; padding: 0 16px; overflow: hidden; }
+        .messages { flex: 1; overflow-y: auto; padding: 16px 0; }
+        .message { margin-bottom: 16px; display: flex; gap: 12px; }
+        .message.user { flex-direction: row-reverse; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+        .message.user .avatar { background: #4361ee; }
+        .message.bot .avatar { background: #2ed573; }
+        .bubble { max-width: 75%; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
+        .message.user .bubble { background: #4361ee; color: #fff; border-bottom-right-radius: 4px; }
+        .message.bot .bubble { background: #fff; border-bottom-left-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .bubble h2 { font-size: 16px; margin: 12px 0 8px; color: #1a1a2e; }
+        .bubble h3 { font-size: 14px; margin: 10px 0 6px; color: #333; }
+        .bubble p { margin: 4px 0; }
+        .bubble code { background: #f1f3f5; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+        .bubble pre { background: #f6f8fa; border-radius: 8px; padding: 12px; margin: 8px 0; overflow-x: auto; }
+        .bubble pre code { background: none; padding: 0; font-size: 13px; }
+        .bubble ul, .bubble ol { padding-left: 20px; margin: 4px 0; }
+        .bubble blockquote { border-left: 3px solid #4361ee; padding-left: 12px; margin: 8px 0; color: #666; }
+        .bubble a { color: #4361ee; }
+        .bubble hr { border: none; border-top: 1px solid #eee; margin: 8px 0; }
+        .input-area { padding: 12px 0 16px; flex-shrink: 0; }
+        .input-wrapper { display: flex; gap: 12px; background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .input-wrapper input { flex: 1; border: none; outline: none; font-size: 14px; padding: 8px; }
+        .btn { padding: 8px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s; }
+        .btn-primary { background: #4361ee; color: #fff; }
+        .btn-primary:hover { background: #3a56d4; }
+        .btn-primary:disabled { background: #a0a0b8; cursor: not-allowed; }
+        .typing { display: inline-block; }
+        .typing span { display: inline-block; width: 6px; height: 6px; background: #999; border-radius: 50%; margin: 0 2px; animation: typing 1.4s infinite; }
+        .typing span:nth-child(2) { animation-delay: .2s; }
+        .typing span:nth-child(3) { animation-delay: .4s; }
+        @keyframes typing { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+        .suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .suggestion { background: #f0f2f5; border: 1px solid #e0e0e0; border-radius: 20px; padding: 6px 14px; font-size: 13px; cursor: pointer; transition: all .2s; }
+        .suggestion:hover { background: #4361ee; color: #fff; border-color: #4361ee; }
+        .thinking-step { background: #f8f9ff; border-left: 3px solid #4361ee; padding: 8px 12px; margin: 6px 0; border-radius: 0 6px 6px 0; font-size: 13px; color: #555; animation: fadeIn .3s ease; }
+        .thinking-step.tool { border-left-color: #2ed573; background: #f0fff4; }
+        .thinking-step.error { border-left-color: #ff4757; background: #fff5f5; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+        .thinking-container { margin-bottom: 8px; }
+        .thinking-toggle { cursor: pointer; color: #4361ee; font-size: 12px; user-select: none; margin-top: 4px; }
+        .thinking-toggle:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <h1>📚 Tech Doc Assistant</h1>
+        <div id="llm-indicator" style="margin-left:12px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:#555;color:#aaa;">本地检索</div>
+        <div id="model-switcher" class="model-switcher">
+            <span>模型</span>
+            <select id="modelSelect" onchange="switchModel()"></select>
+        </div>
+        <div class="nav-links">
+            <a href="/">配置</a>
+            <a href="/docs">文档管理</a>
+            <a href="/chat" class="active">智能问答</a>
+            <button class="clear-btn" onclick="clearHistory()" title="清除聊天记录">🗑 清除记录</button>
+        </div>
+    </nav>
+
+    <div class="chat-container">
+        <div class="messages" id="messages"></div>
+
+        <div class="input-area">
+            <div class="input-wrapper">
+                <input type="text" id="questionInput" placeholder="输入你的问题..." onkeydown="if(event.key==='Enter')sendQuestion()"/>
+                <button class="btn btn-primary" id="sendBtn" onclick="sendQuestion()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var STORAGE_KEY = 'chat_history';
+        var MAX_HISTORY = 100;
+
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    return hljs.highlight(code, { language: lang }).value;
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true
+        });
+
+        function loadHistory() {
+            try {
+                var data = localStorage.getItem(STORAGE_KEY);
+                if (data) {
+                    var history = JSON.parse(data);
+                    if (Array.isArray(history) && history.length > 0) {
+                        history.forEach(function(msg) {
+                            appendMessageToDOM(msg.role, msg.content, msg.thinkingSteps);
+                        });
+                        return;
+                    }
+                }
+            } catch (e) {}
+            showWelcome();
+        }
+
+        function saveHistory() {
+            var messages = [];
+            document.querySelectorAll('#messages .message').forEach(function(el) {
+                var role = el.classList.contains('user') ? 'user' : 'bot';
+                var bubble = el.querySelector('.bubble');
+                if (!bubble) return;
+                var content = role === 'user' ? bubble.textContent : (bubble.getAttribute('data-raw') || bubble.textContent);
+                var thinkingSteps = [];
+                var steps = el.querySelectorAll('.thinking-step');
+                steps.forEach(function(step) {
+                    thinkingSteps.push({
+                        type: step.classList.contains('tool') ? 'tool' : (step.classList.contains('error') ? 'error' : 'thinking'),
+                        content: step.textContent
+                    });
+                });
+                messages.push({ role: role, content: content, thinkingSteps: thinkingSteps.length > 0 ? thinkingSteps : undefined });
+            });
+            if (messages.length > MAX_HISTORY) {
+                messages = messages.slice(messages.length - MAX_HISTORY);
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+            } catch (e) {}
+        }
+
+        function clearHistory() {
+            if (confirm('确定要清除所有聊天记录吗？')) {
+                localStorage.removeItem(STORAGE_KEY);
+                document.getElementById('messages').innerHTML = '';
+                showWelcome();
+            }
+        }
+
+        function showWelcome() {
+            var welcomeHtml = '<p>👋 你好！我是技术文档助手。你可以向我提问关于技术组件、API用法、业务功能等问题。</p>' +
+                '<p id="llm-hint">当前使用<strong>本地检索模式</strong>。启用大模型后，AI 将自动调用检索工具并汇总分析回答。</p>' +
+                '<p>请先在<strong>配置页面</strong>完成爬取和项目分析，这样我才能提供更准确的回答。</p>' +
+                '<div class="suggestions">' +
+                '<span class="suggestion" onclick="askSuggestion(this)">如何使用 RestTemplate？</span>' +
+                '<span class="suggestion" onclick="askSuggestion(this)">如何获取当前登录用户？</span>' +
+                '<span class="suggestion" onclick="askSuggestion(this)">组织结构接口怎么调用？</span>' +
+                '<span class="suggestion" onclick="askSuggestion(this)">Spring Security 权限配置</span>' +
+                '</div>';
+            appendMessageToDOM('bot', welcomeHtml, null, true);
+        }
+
+        function askSuggestion(el) {
+            document.getElementById('questionInput').value = el.textContent;
+            sendQuestion();
+        }
+
+        var isSending = false;
+
+        async function sendQuestion() {
+            if (isSending) return;
+            var input = document.getElementById('questionInput');
+            var question = input.value.trim();
+            if (!question) return;
+
+            input.value = '';
+            isSending = true;
+            document.getElementById('sendBtn').disabled = true;
+
+            addMessage('user', question);
+
+            var thinkingSteps = [];
+            var botMsgEl = addBotMessageWithThinking();
+
+            try {
+                var eventSource = new EventSource('/api/qa/stream?question=' + encodeURIComponent(question));
+
+                eventSource.addEventListener('message', function(e) {
+                    var data = JSON.parse(e.data);
+
+                    if (data.type === 'thinking' || data.type === 'tool' || data.type === 'error') {
+                        thinkingSteps.push(data);
+                        updateThinkingDisplay(botMsgEl, thinkingSteps);
+                    } else if (data.type === 'done') {
+                        eventSource.close();
+                        finalizeBotMessage(botMsgEl, data.content, thinkingSteps);
+                        isSending = false;
+                        document.getElementById('sendBtn').disabled = false;
+                        saveHistory();
+                    }
+                });
+
+                eventSource.addEventListener('error', function() {
+                    eventSource.close();
+                    fallbackToSync(question, botMsgEl, thinkingSteps);
+                });
+
+            } catch (e) {
+                fallbackToSync(question, botMsgEl, thinkingSteps);
+            }
+        }
+
+        async function fallbackToSync(question, botMsgEl, thinkingSteps) {
+            try {
+                var resp = await fetch('/api/qa/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+                var data = await resp.json();
+
+                if (data.error) {
+                    finalizeBotMessage(botMsgEl, '❌ 出错了: ' + data.error, thinkingSteps);
+                } else {
+                    finalizeBotMessage(botMsgEl, data.answer, thinkingSteps);
+                }
+            } catch (e) {
+                finalizeBotMessage(botMsgEl, '❌ 请求失败: ' + e.message, thinkingSteps);
+            }
+            isSending = false;
+            document.getElementById('sendBtn').disabled = false;
+            saveHistory();
+        }
+
+        function addBotMessageWithThinking() {
+            var messages = document.getElementById('messages');
+            var div = document.createElement('div');
+            div.className = 'message bot';
+
+            var avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = '🤖';
+
+            var bubble = document.createElement('div');
+            bubble.className = 'bubble';
+
+            var thinkingContainer = document.createElement('div');
+            thinkingContainer.className = 'thinking-container';
+            bubble.appendChild(thinkingContainer);
+
+            var contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+            bubble.appendChild(contentDiv);
+
+            div.appendChild(avatar);
+            div.appendChild(bubble);
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+            return div;
+        }
+
+        function updateThinkingDisplay(botMsgEl, steps) {
+            var thinkingContainer = botMsgEl.querySelector('.thinking-container');
+            if (!thinkingContainer) return;
+            thinkingContainer.innerHTML = '';
+            steps.forEach(function(step) {
+                var stepEl = document.createElement('div');
+                stepEl.className = 'thinking-step';
+                if (step.type === 'tool') stepEl.classList.add('tool');
+                if (step.type === 'error') stepEl.classList.add('error');
+                stepEl.textContent = step.content;
+                thinkingContainer.appendChild(stepEl);
+            });
+            var messages = document.getElementById('messages');
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function finalizeBotMessage(botMsgEl, content, thinkingSteps) {
+            var bubble = botMsgEl.querySelector('.bubble');
+            var thinkingContainer = botMsgEl.querySelector('.thinking-container');
+
+            if (thinkingContainer && thinkingSteps && thinkingSteps.length > 0) {
+                thinkingContainer.innerHTML = '';
+                var toggleDiv = document.createElement('div');
+                toggleDiv.className = 'thinking-toggle';
+                toggleDiv.textContent = '▼ 查看思考过程';
+                toggleDiv.onclick = function() {
+                    var steps = thinkingContainer.querySelectorAll('.thinking-step');
+                    var isHidden = steps.length > 0 && steps[0].style.display === 'none';
+                    steps.forEach(function(s) { s.style.display = isHidden ? 'block' : 'none'; });
+                    toggleDiv.textContent = isHidden ? '▼ 查看思考过程' : '▲ 收起思考过程';
+                };
+                thinkingSteps.forEach(function(step) {
+                    var stepEl = document.createElement('div');
+                    stepEl.className = 'thinking-step';
+                    if (step.type === 'tool') stepEl.classList.add('tool');
+                    if (step.type === 'error') stepEl.classList.add('error');
+                    stepEl.style.display = 'none';
+                    stepEl.textContent = step.content;
+                    thinkingContainer.appendChild(stepEl);
+                });
+                thinkingContainer.appendChild(toggleDiv);
+            } else if (thinkingContainer) {
+                thinkingContainer.remove();
+            }
+
+            var contentDiv = botMsgEl.querySelector('.message-content');
+            if (contentDiv) {
+                contentDiv.innerHTML = marked.parse(content);
+                contentDiv.querySelectorAll('pre code').forEach(function(block) {
+                    hljs.highlightElement(block);
+                });
+            }
+
+            bubble.setAttribute('data-raw', content);
+
+            var messages = document.getElementById('messages');
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function addMessage(role, content) {
+            appendMessageToDOM(role, content);
+            saveHistory();
+        }
+
+        function appendMessageToDOM(role, content, thinkingSteps, isHtml) {
+            var messages = document.getElementById('messages');
+            var div = document.createElement('div');
+            div.className = 'message ' + role;
+
+            var avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+            var bubble = document.createElement('div');
+            bubble.className = 'bubble';
+
+            if (role === 'bot') {
+                if (thinkingSteps && thinkingSteps.length > 0) {
+                    var thinkingContainer = document.createElement('div');
+                    thinkingContainer.className = 'thinking-container';
+                    var toggleDiv = document.createElement('div');
+                    toggleDiv.className = 'thinking-toggle';
+                    toggleDiv.textContent = '▼ 查看思考过程';
+                    var stepsContainer = document.createElement('div');
+                    thinkingSteps.forEach(function(step) {
+                        var stepEl = document.createElement('div');
+                        stepEl.className = 'thinking-step';
+                        if (step.type === 'tool') stepEl.classList.add('tool');
+                        if (step.type === 'error') stepEl.classList.add('error');
+                        stepEl.style.display = 'none';
+                        stepEl.textContent = step.content;
+                        stepsContainer.appendChild(stepEl);
+                    });
+                    toggleDiv.onclick = function() {
+                        var steps = stepsContainer.querySelectorAll('.thinking-step');
+                        var isHidden = steps.length > 0 && steps[0].style.display === 'none';
+                        steps.forEach(function(s) { s.style.display = isHidden ? 'block' : 'none'; });
+                        toggleDiv.textContent = isHidden ? '▼ 查看思考过程' : '▲ 收起思考过程';
+                    };
+                    thinkingContainer.appendChild(stepsContainer);
+                    thinkingContainer.appendChild(toggleDiv);
+                    bubble.appendChild(thinkingContainer);
+                }
+
+                var contentDiv = document.createElement('div');
+                contentDiv.className = 'message-content';
+                if (isHtml) {
+                    contentDiv.innerHTML = content;
+                } else {
+                    contentDiv.innerHTML = marked.parse(content);
+                    contentDiv.querySelectorAll('pre code').forEach(function(block) {
+                        hljs.highlightElement(block);
+                    });
+                }
+                bubble.appendChild(contentDiv);
+                bubble.setAttribute('data-raw', isHtml ? '' : content);
+            } else {
+                bubble.textContent = content;
+            }
+
+            div.appendChild(avatar);
+            div.appendChild(bubble);
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+            return div;
+        }
+
+        async function checkLlmStatus() {
+            try {
+                var resp = await fetch('/api/config');
+                var data = await resp.json();
+                var indicator = document.getElementById('llm-indicator');
+                var hint = document.getElementById('llm-hint');
+                var switcher = document.getElementById('model-switcher');
+                var modelSelect = document.getElementById('modelSelect');
+                modelSelect.innerHTML = '';
+                if (data.llm && data.llm.enabled) {
+                    indicator.textContent = '🤖 AI 模式';
+                    indicator.style.background = '#2ed573';
+                    indicator.style.color = '#fff';
+                    switcher.style.display = 'flex';
+                    var models = data.llm.models || [];
+                    models.forEach(function(m) {
+                        var option = document.createElement('option');
+                        option.value = m.name;
+                        option.textContent = m.name + ' / ' + m.model;
+                        modelSelect.appendChild(option);
+                    });
+                    modelSelect.value = data.llm.activeModelName || (models[0] && models[0].name) || '';
+                    if (hint) hint.innerHTML = '当前使用<strong>AI 模式</strong>，模型：<strong>' + (modelSelect.value || data.llm.model || '') + '</strong>。';
+                } else {
+                    indicator.textContent = '本地检索';
+                    indicator.style.background = '#555';
+                    indicator.style.color = '#aaa';
+                    switcher.style.display = 'none';
+                    if (hint) hint.innerHTML = '当前使用<strong>本地检索模式</strong>。启用大模型后，AI 将自动调用检索工具并汇总分析回答。';
+                }
+            } catch (e) {}
+        }
+
+        async function switchModel() {
+            var select = document.getElementById('modelSelect');
+            var name = select.value;
+            if (!name) return;
+            try {
+                var resp = await fetch('/api/config/llm/active-model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name })
+                });
+                var data = await resp.json();
+                if (data.status === 'ok') {
+                    var hint = document.getElementById('llm-hint');
+                    if (hint) hint.innerHTML = '当前使用<strong>AI 模式</strong>，模型：<strong>' + data.activeModelName + '</strong>。';
+                }
+            } catch (e) {
+                alert('模型切换失败: ' + e.message);
+            }
+        }
+
+        loadHistory();
+        checkLlmStatus();
+    </script>
+</body>
+</html>
