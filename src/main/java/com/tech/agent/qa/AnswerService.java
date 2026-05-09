@@ -169,6 +169,16 @@ public class AnswerService {
             return finalContent != null && !finalContent.trim().isEmpty()
                     ? ensureAnswerQuality(question, finalContent, messages, eventConsumer)
                     : "回答生成超时。";
+        } catch (LlmService.TokenLimitExceededException e) {
+            log.warn("Token limit exceeded: {}", e.getMessage());
+            String tip = "## ⚠️ 问题内容超出模型最大 Token 限制\n\n"
+                    + "**错误信息**：" + e.getMessage() + "\n\n"
+                    + "### 解决方案\n\n"
+                    + "1. **缩短问题**：尝试精简问题内容，减少不必要的细节。\n"
+                    + "2. **增大最大 Token 数**：在配置页面调整当前模型的 **最大输出 Token 数（max_tokens）**。\n"
+                    + "3. **切换模型**：如果当前模型上下文窗口较小，可在聊天页面切换到支持更长上下文的模型。\n";
+            emitEvent(eventConsumer, "error", "问题内容超出模型最大 Token 限制，请缩短问题或增大 max_tokens 设置");
+            return tip;
         } catch (Exception e) {
             log.error("LLM answer failed, falling back to local search", e);
             emitEvent(eventConsumer, "error", "大模型调用失败: " + e.getMessage());

@@ -193,7 +193,11 @@ public class LlmService {
 
                 if (statusCode != 200) {
                     log.error("LLM API error: status={}, body={}", statusCode, responseBody.length() > 500 ? responseBody.substring(0, 500) : responseBody);
-                    throw new RuntimeException("LLM API returned status " + statusCode + ": " + responseBody);
+                    String errorMessage = parseApiErrorMessage(responseBody);
+                    if (isTokenLimitError(statusCode, responseBody)) {
+                        throw new TokenLimitExceededException(errorMessage);
+                    }
+                    throw new RuntimeException("LLM API returned status " + statusCode + ": " + errorMessage);
                 }
 
                 JsonNode root = objectMapper.readTree(responseBody);
@@ -278,6 +282,43 @@ public class LlmService {
             return objectMapper.treeToValue(tool, Object.class);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    private String parseApiErrorMessage(String responseBody) {
+        try {
+            JsonNode root = objectMapper.readTree(responseBody);
+            if (root.has("error")) {
+                JsonNode error = root.get("error");
+                if (error.has("message")) {
+                    return error.get("message").asText();
+                }
+                if (error.isTextual()) {
+                    return error.asText();
+                }
+            }
+            if (root.has("message")) {
+                return root.get("message").asText();
+            }
+        } catch (Exception ignored) {}
+        return responseBody.length() > 200 ? responseBody.substring(0, 200) + "..." : responseBody;
+    }
+
+    private boolean isTokenLimitError(int statusCode, String responseBody) {
+        String lower = responseBody.toLowerCase();
+        return lower.contains("context_length_exceeded")
+                || lower.contains("maximum context length")
+                || lower.contains("max_tokens")
+                || lower.contains("token limit")
+                || lower.contains("too many tokens")
+                || lower.contains("exceeds the maximum")
+                || lower.contains("request too large")
+                || (statusCode == 400 && lower.contains("token"));
+    }
+
+    public static class TokenLimitExceededException extends RuntimeException {
+        public TokenLimitExceededException(String message) {
+            super(message);
         }
     }
 }
