@@ -37,6 +37,7 @@ public class LlmService {
     public static class ChatMessage {
         private String role;
         private String content;
+        private String reasoningContent;
         private List<ToolCall> toolCalls;
         private String toolCallId;
 
@@ -52,6 +53,8 @@ public class LlmService {
         public void setRole(String role) { this.role = role; }
         public String getContent() { return content; }
         public void setContent(String content) { this.content = content; }
+        public String getReasoningContent() { return reasoningContent; }
+        public void setReasoningContent(String reasoningContent) { this.reasoningContent = reasoningContent; }
         public List<ToolCall> getToolCalls() { return toolCalls; }
         public void setToolCalls(List<ToolCall> toolCalls) { this.toolCalls = toolCalls; }
         public String getToolCallId() { return toolCallId; }
@@ -142,6 +145,9 @@ public class LlmService {
                 } else {
                     msgNode.putNull("content");
                 }
+                if (msg.getReasoningContent() != null) {
+                    msgNode.put("reasoning_content", msg.getReasoningContent());
+                }
                 if (msg.getToolCallId() != null) {
                     msgNode.put("tool_call_id", msg.getToolCallId());
                 }
@@ -205,6 +211,8 @@ public class LlmService {
                 resultMessage.setRole(messageNode.get("role").asText());
                 resultMessage.setContent(messageNode.has("content") && !messageNode.get("content").isNull()
                         ? messageNode.get("content").asText() : null);
+                resultMessage.setReasoningContent(messageNode.has("reasoning_content") && !messageNode.get("reasoning_content").isNull()
+                        ? messageNode.get("reasoning_content").asText() : null);
 
                 if (messageNode.has("tool_calls") && !messageNode.get("tool_calls").isNull()) {
                     List<ToolCall> toolCalls = new ArrayList<>();
